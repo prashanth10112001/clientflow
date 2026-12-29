@@ -1,36 +1,191 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ClientFlow
 
-## Getting Started
+## Step 0: Project Setup
 
-First, run the development server:
+### Create the Project Folder
+
+Create the folder `Desktop/Pluqora/clientflow`.
+
+### Create the Next.js Project
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm create next-app@latest clientflow
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Select **Customize settings** and choose:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Option           | Choice |
+| ---------------- | ------ |
+| TypeScript       | Yes    |
+| ESLint           | Yes    |
+| Tailwind CSS     | Yes    |
+| `src/` directory | Yes    |
+| App Router       | Yes    |
+| Import alias     | Yes    |
+| React Compiler   | No     |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Install Dependencies
 
-## Learn More
+Run the following commands inside `clientflow/`.
 
-To learn more about Next.js, take a look at the following resources:
+Database, environment variables, and validation:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm add drizzle-orm postgres dotenv zod
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Development tools:
 
-## Deploy on Vercel
+```bash
+pnpm add -D drizzle-kit tsx
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Authentication:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+pnpm add better-auth @better-auth/drizzle-adapter
+```
+
+### Verify Peer Dependencies
+
+```bash
+pnpm peers check
+```
+
+Output:
+
+```text
+No peer dependency issues found
+```
+
+## Step 1: Database Connection
+
+Create a database connection using Drizzle ORM.
+
+### Directory Structure
+
+```text
+clientflow/
+└── src/
+    └── db/
+        └── index.ts
+```
+
+### `src/db/index.ts`
+
+```typescript
+import 'dotenv/config';
+import { drizzle } from 'drizzle-orm/postgres-js';
+
+const db_url = process.env.DATABASE_URL;
+
+if (!db_url) {
+    throw new Error("DATABASE_URL is missing!");
+}
+
+export const db = drizzle(db_url);
+```
+
+## Step 2: Authentication Setup
+
+### Directory Structure
+
+```text
+clientflow/
+├── drizzle.config.ts
+└── src/
+    ├── db/
+    │   └── index.ts
+    └── modules/
+        └── auth/
+            ├── schemas/
+            │   └── auth.ts
+            └── server/
+                └── auth.ts
+```
+
+### Configure Better Auth
+
+Configure Better Auth with the Drizzle adapter and enable email and password authentication.
+
+`src/modules/auth/server/auth.ts`
+
+```typescript
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { db } from "@/db";
+
+export const auth = betterAuth({
+  database: drizzleAdapter(db, {
+    provider: "pg",
+  }),
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+  },
+});
+```
+
+### Generate the Auth Schema
+
+Generate the authentication schema using the Better Auth CLI:
+
+```bash
+pnpm dlx auth@latest generate --config ./src/modules/auth/server/auth.ts --output ./src/modules/auth/schemas/auth.ts
+```
+
+### Configure Drizzle
+
+Define the schema paths using a glob pattern.
+
+`drizzle.config.ts`
+
+```typescript
+import 'dotenv/config';
+import { defineConfig } from 'drizzle-kit';
+
+export default defineConfig({
+  out: './drizzle',
+  schema: './src/modules/**/schemas/*.ts',
+  dialect: 'postgresql',
+  dbCredentials: {
+    url: process.env.DATABASE_URL!,
+  },
+});
+```
+
+### Generate the Migration Files
+
+```bash
+pnpm exec drizzle-kit generate
+```
+
+### Apply the Migrations
+
+```bash
+pnpm exec drizzle-kit migrate
+```
+
+## Step 3: Connect the Auth Schema
+
+Pass the generated schema to the Drizzle adapter so Better Auth can access the database tables.
+
+`src/modules/auth/server/auth.ts`
+
+```typescript
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { db } from "@/db";
+import * as authSchema from "@/modules/auth/schemas/auth";
+
+export const auth = betterAuth({
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: authSchema,
+  }),
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+  },
+});
+```
