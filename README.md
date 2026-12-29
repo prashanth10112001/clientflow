@@ -189,3 +189,72 @@ export const auth = betterAuth({
   },
 });
 ```
+
+## Step 4: API Route, Auth Client, and Validations
+
+### Directory Structure
+
+```text
+clientflow/
+└── src/
+    ├── app/
+    │   └── api/
+    │       └── auth/
+    │           └── [...all]/
+    │               └── route.ts
+    └── modules/
+        └── auth/
+            ├── client/
+            │   └── auth-client.ts
+            └── validations/
+                └── auth.ts
+```
+
+### Create the Auth API Route
+
+Create a catch-all route to handle Better Auth requests.
+
+`src/app/api/auth/[...all]/route.ts`
+
+```typescript
+import { auth } from "@/modules/auth/server/auth"; // Path to the auth file
+import { toNextJsHandler } from "better-auth/next-js";
+
+export const { POST, GET } = toNextJsHandler(auth);
+```
+
+### Create the Auth Client
+
+Create a Better Auth client to call authentication methods directly from the client side.
+
+`src/modules/auth/client/auth-client.ts`
+
+```typescript
+import { createAuthClient } from "better-auth/react";
+
+export const authClient = createAuthClient();
+```
+
+### Add Validations
+
+Define Zod schemas to validate the registration and login inputs.
+
+`src/modules/auth/validations/auth.ts`
+
+```typescript
+import { z } from "zod";
+
+export const registerSchema = z.object({
+  name: z.string().trim().min(2).max(20),
+  email: z.email().trim(),
+  password: z.string().min(8).max(128),
+});
+
+export const loginSchema = z.object({
+  email: z.email().trim(),
+  password: z.string().min(8).max(128),
+});
+
+type RegisterInput = z.infer<typeof registerSchema>;
+type LoginInput = z.infer<typeof loginSchema>;
+```
