@@ -8,7 +8,7 @@ export const registerSchema = z.object({
 
 export const loginSchema = z.object({
     email:z.email().trim(),
-    password:z.string().min(8).max(128)
+    password:z.string().min(1)
 })
 
 type RegisterInput  = z.infer<typeof registerSchema>
